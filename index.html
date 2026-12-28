@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HTML5 2D Canvas Game</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <div class="game-stage" id="game-stage">
+      <canvas id="game-canvas" aria-label="Game canvas"></canvas>
+
+      <header class="hud" aria-live="polite">
+        <span class="hud__badge" id="hud-fps">60 FPS</span>
+        <span class="hud__badge" id="hud-state">READY</span>
+      </header>
+
+      <section class="overlay" id="overlay">
+        <h1 class="overlay__title" id="overlay-title">HTML5 Game Starter</h1>
+        <p class="overlay__subtitle" id="overlay-subtitle">
+          Move with WASD or Arrow keys. Press <kbd>P</kbd> to pause.
+        </p>
+        <button class="btn" id="start-btn" type="button">Start Game</button>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
