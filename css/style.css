@@ -1,11 +1,11 @@
 :root {
-  --bg: #0b1020;
-  --surface: #11182c;
-  --border: #243252;
-  --text: #e6ecf8;
-  --muted: #93a4c7;
-  --accent: #38bdf8;
-  --accent-hover: #0ea5e9;
+  --bg: #1e2a24;
+  --surface: #25332b;
+  --border: #4a6352;
+  --text: #f3f7f2;
+  --muted: #c7d6c8;
+  --accent: #7ec86c;
+  --accent-hover: #67b655;
 }
 
 *,

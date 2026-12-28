@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { Garden } from './environment/garden.js';
 import { Player } from './entities/player.js';
 
 export class Game {
@@ -21,7 +22,8 @@ export class Game {
       height: CONFIG.worldHeight,
     };
 
-    this.player = new Player(this.bounds.width / 2, this.bounds.height / 2);
+    this.garden = new Garden(this.bounds.width, this.bounds.height);
+    this.player = new Player(this.bounds.width / 2, 372);
 
     this.loop = this.loop.bind(this);
     this.resize = this.resize.bind(this);
@@ -75,7 +77,7 @@ export class Game {
   }
 
   start() {
-    this.player.reset(this.bounds.width / 2, this.bounds.height / 2);
+    this.player.reset(this.bounds.width / 2, 372);
     this.state = 'playing';
     this.syncUI();
   }
@@ -118,6 +120,9 @@ export class Game {
 
     this.updateFps(rawDt);
 
+    // Keep the bonsai garden gently animated even on menu/pause
+    this.garden.update(dt);
+
     if (this.state === 'playing') {
       this.update(dt);
     }
@@ -143,16 +148,12 @@ export class Game {
   }
 
   render() {
-    const { ctx, bounds } = this;
+    const { ctx } = this;
 
-    // Clear background
-    ctx.fillStyle = CONFIG.colors.background;
-    ctx.fillRect(0, 0, bounds.width, bounds.height);
+    // Peaceful miniature bonsai garden environment
+    this.garden.render(ctx);
 
-    // Subtle reference grid
-    this.renderGrid(ctx, bounds);
-
-    // Draw entities
+    // Draw player entity
     this.player.render(ctx);
   }
 
