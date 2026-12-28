@@ -13,14 +13,35 @@ export class Player {
     this.y = y;
   }
 
-  update(dt, input, bounds) {
+  update(dt, input, bounds, obstacles = []) {
     const move = input.getMovementVector();
+    const prevX = this.x;
+    const prevY = this.y;
+
     this.x += move.x * this.speed * dt;
     this.y += move.y * this.speed * dt;
 
-    // Keep player inside the game area
-    this.x = Math.max(this.radius, Math.min(bounds.width - this.radius, this.x));
-    this.y = Math.max(this.radius, Math.min(bounds.height - this.radius, this.y));
+    // Keep player inside the playable boundary
+    const minX = (bounds.x ?? 0) + this.radius;
+    const maxX = (bounds.x ?? 0) + bounds.width - this.radius;
+    const minY = (bounds.y ?? 0) + this.radius;
+    const maxY = (bounds.y ?? 0) + bounds.height - this.radius;
+
+    this.x = Math.max(minX, Math.min(maxX, this.x));
+    this.y = Math.max(minY, Math.min(maxY, this.y));
+
+    // Simple circle-vs-AABB collision with branch obstacles
+    for (const ob of obstacles) {
+      const closestX = Math.max(ob.x, Math.min(this.x, ob.x + ob.w));
+      const closestY = Math.max(ob.y, Math.min(this.y, ob.y + ob.h));
+      const dx = this.x - closestX;
+      const dy = this.y - closestY;
+      if (dx * dx + dy * dy < this.radius * this.radius) {
+        this.x = prevX;
+        this.y = prevY;
+        break;
+      }
+    }
   }
 
   render(ctx) {

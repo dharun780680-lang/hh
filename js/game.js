@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { Garden } from './environment/garden.js';
+import { LEVEL_1, LevelRenderer } from './levels/level1.js';
 import { Player } from './entities/player.js';
 
 export class Game {
@@ -22,8 +23,10 @@ export class Game {
       height: CONFIG.worldHeight,
     };
 
+    this.level = LEVEL_1;
     this.garden = new Garden(this.bounds.width, this.bounds.height);
-    this.player = new Player(this.bounds.width / 2, 372);
+    this.levelRenderer = new LevelRenderer(this.level);
+    this.player = new Player(this.level.spawn.x, this.level.spawn.y);
 
     this.loop = this.loop.bind(this);
     this.resize = this.resize.bind(this);
@@ -77,7 +80,7 @@ export class Game {
   }
 
   start() {
-    this.player.reset(this.bounds.width / 2, 372);
+    this.player.reset(this.level.spawn.x, this.level.spawn.y);
     this.state = 'playing';
     this.syncUI();
   }
@@ -120,8 +123,9 @@ export class Game {
 
     this.updateFps(rawDt);
 
-    // Keep the bonsai garden gently animated even on menu/pause
+    // Keep the bonsai garden and level guides animated even on menu/pause
     this.garden.update(dt);
+    this.levelRenderer.update(dt);
 
     if (this.state === 'playing') {
       this.update(dt);
@@ -144,7 +148,7 @@ export class Game {
   }
 
   update(dt) {
-    this.player.update(dt, this.input, this.bounds);
+    this.player.update(dt, this.input, this.level.bounds, this.level.branchObstacles);
   }
 
   render() {
@@ -152,6 +156,9 @@ export class Game {
 
     // Peaceful miniature bonsai garden environment
     this.garden.render(ctx);
+
+    // Level 1 map elements (lanes, mirror mounts, collector paths, obstacles, boundary)
+    this.levelRenderer.render(ctx);
 
     // Draw player entity
     this.player.render(ctx);
