@@ -65,14 +65,40 @@ export class LevelRenderer {
     this.time += dt;
   }
 
-  render(ctx) {
+  render(ctx, interaction = {}) {
     this.renderPlayableBoundary(ctx);
     this.renderLanes(ctx);
     this.renderCollectorPaths(ctx);
     this.renderBranchObstacles(ctx);
-    this.renderMirrorMounts(ctx);
+    this.renderMoveTarget(ctx, interaction.moveTarget);
+    this.renderMirrorMounts(ctx, interaction.selectedMountId, interaction.hoveredMountId);
     this.renderEmitter(ctx);
     this.renderCollector(ctx);
+    this.renderRipples(ctx, interaction.ripples || []);
+  }
+
+  renderMoveTarget(ctx, target) {
+    if (!target) return;
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * 6);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 + pulse * 0.35})`;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, 7 + pulse * 3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  renderRipples(ctx, ripples) {
+    ctx.save();
+    for (const r of ripples) {
+      ctx.strokeStyle = `rgba(255, 244, 180, ${r.alpha})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   renderPlayableBoundary(ctx) {
@@ -142,13 +168,25 @@ export class LevelRenderer {
     ctx.restore();
   }
 
-  renderMirrorMounts(ctx) {
+  renderMirrorMounts(ctx, selectedMountId = null, hoveredMountId = null) {
     const pulse = 0.5 + 0.5 * Math.sin(this.time * 2.5);
     ctx.save();
 
     for (const m of this.level.mirrorMounts) {
+      const isSelected = m.id === selectedMountId;
+      const isHovered = m.id === hoveredMountId;
+
       ctx.save();
       ctx.translate(m.x, m.y);
+
+      // Selection / hover ring
+      if (isSelected || isHovered) {
+        ctx.strokeStyle = isSelected ? 'rgba(253, 224, 71, 0.95)' : 'rgba(255, 255, 255, 0.7)';
+        ctx.lineWidth = isSelected ? 2.5 : 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 21 + pulse * 2, 15 + pulse * 1.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Stone mounting pedestal base
       ctx.fillStyle = 'rgba(40, 50, 40, 0.24)';
@@ -166,6 +204,7 @@ export class LevelRenderer {
 
       // Mirror plate or empty socket cross
       if (m.mounted) {
+        ctx.save();
         ctx.rotate((m.angle * Math.PI) / 180);
         ctx.fillStyle = '#bae6fd';
         ctx.strokeStyle = '#0ea5e9';
@@ -174,6 +213,7 @@ export class LevelRenderer {
         ctx.roundRect(-11, -3, 22, 6, 3);
         ctx.fill();
         ctx.stroke();
+        ctx.restore();
       } else {
         ctx.strokeStyle = 'rgba(255, 240, 170, 0.75)';
         ctx.lineWidth = 1.5;
@@ -183,6 +223,21 @@ export class LevelRenderer {
         ctx.moveTo(0, -5);
         ctx.lineTo(0, 5);
         ctx.stroke();
+      }
+
+      // Floating prompt for selected mount
+      if (isSelected) {
+        const label = m.mounted ? `E: Rotate (${m.angle}°)` : 'E: Place Mirror';
+        ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(15, 23, 20, 0.8)';
+        ctx.beginPath();
+        ctx.roundRect(-tw / 2 - 6, -32, tw + 12, 16, 6);
+        ctx.fill();
+        ctx.fillStyle = '#fef9c3';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 0, -24);
       }
 
       ctx.restore();

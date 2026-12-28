@@ -1,3 +1,4 @@
+import { CONFIG } from './config.js';
 import { InputManager } from './input.js';
 import { Game } from './game.js';
 
@@ -11,7 +12,10 @@ const ui = {
   stateBadge: document.getElementById('hud-state'),
 };
 
-const input = new InputManager();
+const input = new InputManager(canvas, {
+  width: CONFIG.worldWidth,
+  height: CONFIG.worldHeight,
+});
 const game = new Game({ canvas, input, ui });
 
 ui.startBtn.addEventListener('click', () => {

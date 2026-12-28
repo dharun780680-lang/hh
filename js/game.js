@@ -28,6 +28,11 @@ export class Game {
     this.levelRenderer = new LevelRenderer(this.level);
     this.player = new Player(this.level.spawn.x, this.level.spawn.y);
 
+    this.selectedMountId = null;
+    this.hoveredMountId = null;
+    this.moveTarget = null;
+    this.ripples = [];
+
     this.loop = this.loop.bind(this);
     this.resize = this.resize.bind(this);
 
@@ -44,6 +49,67 @@ export class Game {
         this.start();
       } else if (this.state === 'paused') {
         this.resume();
+      }
+    };
+
+    this.input.onCycleMount = () => {
+      if (this.state !== 'playing') return;
+      const mounts = this.level.mirrorMounts;
+      if (!mounts.length) return;
+      const idx = mounts.findIndex((m) => m.id === this.selectedMountId);
+      const next = mounts[(idx + 1) % mounts.length];
+      this.selectedMountId = next.id;
+      this.spawnRipple(next.x, next.y);
+    };
+
+    this.input.onInteract = () => {
+      if (this.state === 'menu') {
+        this.start();
+        return;
+      }
+      if (this.state !== 'playing') return;
+      const mount = this.getSelectedOrNearestMount();
+      if (!mount) return;
+      this.selectedMountId = mount.id;
+      if (!mount.mounted) {
+        mount.mounted = true;
+      } else {
+        mount.angle = (mount.angle + 45) % 360;
+      }
+      this.spawnRipple(mount.x, mount.y);
+    };
+
+    this.input.onRotateCCW = () => {
+      if (this.state !== 'playing') return;
+      const mount = this.getSelectedOrNearestMount();
+      if (!mount || !mount.mounted) return;
+      this.selectedMountId = mount.id;
+      mount.angle = (mount.angle + 315) % 360;
+      this.spawnRipple(mount.x, mount.y);
+    };
+
+    this.input.onPointerClick = (x, y) => {
+      if (this.state !== 'playing') return;
+      const mount = this.findMountAt(x, y, 24);
+      if (mount) {
+        if (this.selectedMountId === mount.id) {
+          if (!mount.mounted) {
+            mount.mounted = true;
+          } else {
+            mount.angle = (mount.angle + 45) % 360;
+          }
+        } else {
+          this.selectedMountId = mount.id;
+        }
+        this.spawnRipple(mount.x, mount.y);
+        return;
+      }
+
+      // Click inside playable bounds to move player smoothly toward target
+      const b = this.level.bounds;
+      if (x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height) {
+        this.moveTarget = { x, y };
+        this.spawnRipple(x, y);
       }
     };
   }
@@ -147,8 +213,71 @@ export class Game {
     }
   }
 
+  findMountAt(x, y, radius = 24) {
+    for (const m of this.level.mirrorMounts) {
+      const dx = m.x - x;
+      const dy = m.y - y;
+      if (dx * dx + dy * dy <= radius * radius) {
+        return m;
+      }
+    }
+    return null;
+  }
+
+  getSelectedOrNearestMount() {
+    if (this.selectedMountId) {
+      const found = this.level.mirrorMounts.find((m) => m.id === this.selectedMountId);
+      if (found) return found;
+    }
+    return this.findMountAt(this.player.x, this.player.y, 90) || this.level.mirrorMounts[0];
+  }
+
+  spawnRipple(x, y) {
+    this.ripples.push({ x, y, radius: 8, alpha: 0.9 });
+  }
+
   update(dt) {
+    // Update hover state from mouse pointer
+    if (this.input.pointer.inside) {
+      const hovered = this.findMountAt(this.input.pointer.x, this.input.pointer.y, 24);
+      this.hoveredMountId = hovered ? hovered.id : null;
+      this.canvas.style.cursor = hovered ? 'pointer' : 'default';
+    } else {
+      this.hoveredMountId = null;
+      this.canvas.style.cursor = 'default';
+    }
+
+    // Cancel click-to-move if keyboard directional input is used
+    const keyMove = this.input.getMovementVector();
+    if (keyMove.x !== 0 || keyMove.y !== 0) {
+      this.moveTarget = null;
+    }
+
     this.player.update(dt, this.input, this.level.bounds, this.level.branchObstacles);
+
+    // Smooth click-to-move toward target
+    if (this.moveTarget) {
+      const dx = this.moveTarget.x - this.player.x;
+      const dy = this.moveTarget.y - this.player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 6) {
+        this.moveTarget = null;
+      } else {
+        const step = Math.min(dist, this.player.speed * dt);
+        this.player.x += (dx / dist) * step;
+        this.player.y += (dy / dist) * step;
+      }
+    }
+
+    // Animate interaction ripples
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const r = this.ripples[i];
+      r.radius += 75 * dt;
+      r.alpha -= 1.8 * dt;
+      if (r.alpha <= 0) {
+        this.ripples.splice(i, 1);
+      }
+    }
   }
 
   render() {
@@ -158,7 +287,12 @@ export class Game {
     this.garden.render(ctx);
 
     // Level 1 map elements (lanes, mirror mounts, collector paths, obstacles, boundary)
-    this.levelRenderer.render(ctx);
+    this.levelRenderer.render(ctx, {
+      selectedMountId: this.selectedMountId,
+      hoveredMountId: this.hoveredMountId,
+      moveTarget: this.moveTarget,
+      ripples: this.ripples,
+    });
 
     // Draw player entity
     this.player.render(ctx);
